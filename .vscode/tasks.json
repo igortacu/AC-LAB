@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Assemble",
+      "type": "shell",
+      "command": "nasm -f macho64 ${file} -o ${fileDirname}/${fileBasenameNoExtension}.o",
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "2. Link",
+      "type": "shell",
+      "command": "ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start ${fileDirname}/${fileBasenameNoExtension}.o -o ${fileDirname}/${fileBasenameNoExtension}",
+      "dependsOn": "1. Assemble",
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "3. Run",
+      "type": "shell",
+      "command": "${fileDirname}/${fileBasenameNoExtension}",
+      "dependsOn": "2. Link",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared" }
+    }
+  ]
+}

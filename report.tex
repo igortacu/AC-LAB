@@ -1,0 +1,842 @@
+\documentclass[12pt,a4paper]{article}
+
+% ----------- Encoding / language -----------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+
+% ----------- Math / layout -----------
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+
+% ----------- Figures / floats -----------
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+
+% ----------- Header/footer -----------
+\usepackage{fancyhdr}
+
+% ----------- Lists -----------
+\usepackage{enumitem}
+
+% ----------- Fonts -----------
+\usepackage{newtxtext,newtxmath}
+
+% ----------- Code listings -----------
+\usepackage{listings}
+\usepackage{courier}
+\usepackage{xcolor}
+
+% =============== Page setup ===============
+\geometry{top=2cm,bottom=2cm,left=2.5cm,right=2.5cm}
+\setstretch{1.5}
+
+\titleformat{\section}{\normalfont\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\normalfont\large\bfseries}{\thesubsection}{1em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rfoot{\thepage}
+
+\captionsetup[figure]{position=bottom,justification=centering}
+
+\definecolor{codegray}{rgb}{0.95,0.95,0.95}
+\definecolor{commentcolor}{rgb}{0.4,0.4,0.4}
+\definecolor{keywordcolor}{rgb}{0.1,0.1,0.6}
+\definecolor{stringcolor}{rgb}{0.2,0.5,0.2}
+
+\lstset{
+  language=[x86masm]Assembler,
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{codegray},
+  commentstyle=\color{commentcolor}\itshape,
+  keywordstyle=\color{keywordcolor}\bfseries,
+  stringstyle=\color{stringcolor},
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  stepnumber=1,
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{black!30},
+  showstringspaces=false,
+  tabsize=4,
+  breaklines=true,
+  captionpos=b
+}
+
+% Images are expected in folder: images/
+\graphicspath{{images/}}
+
+% =============== Safe image macro ===============
+\newcommand{\img}[3][0.8]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#2}{%
+      \includegraphics[width=#1\textwidth]{#2}%
+    }{%
+      \fbox{\parbox{0.85\textwidth}{\centering\textbf{Image missing:}
+      \texttt{#2}\\Place the file in the \texttt{images/} folder.}}%
+    }%
+    \caption{#3}
+  \end{figure}
+}
+
+% =============== Inline code macro ===============
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+\begin{titlepage}
+\begin{center}
+  \IfFileExists{utm_logo_1.jpg}{%
+    \includegraphics[width=0.23\textwidth]{utm_logo_1.jpg}\\[0.8em]
+  }{}
+
+  \textbf{MINISTRY OF EDUCATION AND RESEARCH}\\
+  \textbf{OF THE REPUBLIC OF MOLDOVA}\\[0.5em]
+  \textbf{TECHNICAL UNIVERSITY OF MOLDOVA}\\
+  \textbf{Faculty of Computers, Informatics and Microelectronics}\\
+  \textbf{Department of Software Engineering and Automatics}\\[2em]
+
+  \vspace{1.5cm}
+  \textbf{\Large Tacu Igor \textemdash{} FAF-242}\\[3em]
+
+  \textbf{\Large REPORT}\\[0.5em]
+  Laboratory Work No.\ 4\\[0.5em]
+  \textbf{Computer Architecture / Assembly Language}\\[0.5em]
+  \textbf{NASM --- Writing and debugging Assembly programs}\\[3em]
+
+  \vfill
+  \begin{flushright}
+    Lecturer:\\
+    asist.\ univ.\ Olga Grosu\\
+    DISA, FCIM, UTM
+  \end{flushright}
+  \vfill
+
+  \large \textbf{Chi\c{s}in\u{a}u \textemdash{} 2025}
+\end{center}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===================== 1. INTRODUCTION =====================
+\section{Introduction}
+
+\subsection{Brief Explanation of Assembly Language}
+
+Assembly language is a low-level programming language that provides a
+human-readable representation of a processor's native instruction set.
+Each Assembly mnemonic (\code{MOV}, \code{ADD}, \code{SYSCALL}, \ldots)
+corresponds almost one-to-one with a single machine-code instruction that the
+CPU executes directly. An \emph{assembler} (in our case NASM) translates these
+mnemonics into binary object code, which a linker then combines into an
+executable.
+
+Unlike high-level languages, Assembly gives the programmer direct control over
+registers, memory addresses, the call stack, and hardware I/O ports.
+Programs are architecture-specific: x86-64 code will not run on ARM without
+rewriting. Furthermore, even on the same CPU architecture, the \emph{operating
+system} matters: macOS and Linux use different syscall conventions, different
+object-file formats, and different linker requirements.
+
+\subsection{Importance of Low-Level Programming}
+
+Understanding low-level programming remains relevant for several reasons:
+
+\begin{itemize}
+  \item \textbf{Performance-critical code.} OS kernels, device drivers,
+        real-time systems, and inner loops in multimedia codecs rely on
+        hand-optimised Assembly where every clock cycle matters.
+  \item \textbf{Security research.} Reverse engineers and vulnerability
+        researchers analyse executable binaries at the Assembly level to
+        identify exploits, write shellcode, and develop patches.
+  \item \textbf{Compiler design.} Building or optimising a compiler requires
+        deep knowledge of the target instruction-set architecture (ISA).
+  \item \textbf{Hardware interfacing.} Bootloaders and firmware run before any
+        OS is loaded; they initialise hardware directly in Assembly.
+  \item \textbf{Computer-architecture education.} Assembly is the bridge
+        between software and hardware, illuminating the stack, calling
+        conventions, and memory management.
+\end{itemize}
+
+\newpage
+
+% ===================== 2. PURPOSE =====================
+\section{Purpose of the Report}
+
+This report documents a structured exploration of Assembly language
+programming.  Specifically it aims to:
+
+\begin{enumerate}
+  \item Introduce fundamental Assembly concepts (registers, memory,
+        instructions, syscalls).
+  \item Describe the installation and configuration of
+        \textbf{NASM} (Netwide Assembler) on macOS with Apple Silicon / x86-64.
+  \item Demonstrate practical proficiency through three fully-commented
+        Assembly programs on the theme of \emph{Space Exploration}.
+  \item Provide a reproducible build workflow: write $\to$ assemble $\to$
+        link $\to$ run $\to$ debug, adapted for the macOS toolchain.
+\end{enumerate}
+
+\subsection{Chosen Application: NASM}
+
+NASM was selected for the following reasons:
+
+\begin{itemize}
+  \item \textbf{Cross-platform.} Runs on Linux, macOS, and Windows.
+  \item \textbf{Intel syntax.} Destination before source; considered more
+        readable than AT\&T syntax.
+  \item \textbf{Active development.} Current version 2.16.x; large community
+        and comprehensive manual.
+  \item \textbf{Open source \& free.} BSD licence; installable via
+        \code{brew}.
+  \item \textbf{Modern 64-bit target.} Targets the Mach-O 64-bit format
+        required by macOS, producing native executables without a virtual
+        machine or emulation layer.
+\end{itemize}
+
+\newpage
+
+% ===================== 3. ASSEMBLY BASICS =====================
+\section{Familiarization with Assembly Basics}
+
+\subsection{CPU Registers (x86-64)}
+
+Registers are ultra-fast storage locations inside the CPU.
+Table~\ref{tab:regs} lists the most important x86-64 general-purpose
+registers.
+
+\begin{table}[H]
+  \centering
+  \caption{Key x86-64 general-purpose registers}
+  \label{tab:regs}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{64-bit} & \textbf{32-bit} & \textbf{Primary purpose} \\
+    \hline
+    \code{RAX} & \code{EAX} & Accumulator; return values; arithmetic \\
+    \code{RBX} & \code{EBX} & Base register; callee-saved \\
+    \code{RCX} & \code{ECX} & Counter; loop control; shift count \\
+    \code{RDX} & \code{EDX} & Data; I/O; multiply/divide overflow \\
+    \code{RSI} & \code{ESI} & Source index for string operations \\
+    \code{RDI} & \code{EDI} & Destination index; 1st syscall argument \\
+    \code{RSP} & \code{ESP} & Stack pointer \\
+    \code{RBP} & \code{EBP} & Base (frame) pointer \\
+    \code{RIP} & \code{EIP} & Instruction pointer (next instruction) \\
+    \code{R8--R15} & \code{R8D--R15D} & Extra general-purpose (x86-64 only) \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Memory and Addressing Modes}
+
+\begin{itemize}
+  \item \textbf{Immediate:}   \code{mov rax, 42}          \hfill load literal 42
+  \item \textbf{Register:}    \code{mov rbx, rax}         \hfill copy register
+  \item \textbf{RIP-relative:}\code{lea rsi, [rel var]}   \hfill macOS requires position-independent addressing
+  \item \textbf{Indirect:}    \code{mov rax, [rbx]}       \hfill load from address in RBX
+  \item \textbf{Indexed:}     \code{mov rax, [rbx+8]}     \hfill array element access
+\end{itemize}
+
+Data sections use \code{db} (byte), \code{dw} (word), \code{dd}
+(dword), \code{dq} (qword); uninitialized space uses \code{resb},
+\code{resw}, \code{resd}, \code{resq}.
+
+\subsection{macOS x86-64 Syscall Convention}
+
+The \code{SYSCALL} instruction invokes the kernel. On macOS, syscall numbers
+are offset by \code{0x2000000} (the BSD class prefix). Arguments are passed in
+registers identically to Linux:
+
+\[
+  \underbrace{\texttt{RAX}}_{\text{call \#}}
+  \quad
+  \underbrace{\texttt{RDI, RSI, RDX, R10, R8, R9}}_{\text{arguments 1--6}}
+  \qquad \text{return value} \to \texttt{RAX}
+\]
+
+Common macOS call numbers used in this report:
+
+\begin{table}[H]
+  \centering
+  \caption{macOS BSD syscall numbers vs Linux equivalents}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{|l|l|l|}
+    \hline
+    \textbf{Function} & \textbf{macOS RAX} & \textbf{Linux RAX} \\
+    \hline
+    \code{sys\_exit}  & \code{0x2000001} & \code{60} \\
+    \code{sys\_read}  & \code{0x2000003} & \code{0}  \\
+    \code{sys\_write} & \code{0x2000004} & \code{1}  \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{macOS vs Linux: Key Differences}
+
+When porting Assembly from Linux to macOS the following must be changed:
+
+\begin{itemize}
+  \item \textbf{Object format:} \code{-f elf64} (Linux) $\to$ \code{-f macho64} (macOS).
+  \item \textbf{Syscall numbers:} Linux integers $\to$ macOS BSD-class prefix \code{0x2000000+N}.
+  \item \textbf{Addressing:} \code{mov rsi, label} $\to$ \code{lea rsi, [rel label]} ---
+        modern macOS requires RIP-relative (position-independent) addressing;
+        absolute text relocations are rejected by the linker.
+  \item \textbf{Linker flags:} \code{ld} requires \code{-macos\_version\_min},
+        \code{-syslibroot \$(xcrun --sdk macosx --show-sdk-path)}, and \code{-lSystem}.
+  \item \textbf{Entry point:} \code{\_start} with a leading underscore on both
+        platforms, but macOS \code{ld} enforces \code{-e \_start} explicitly.
+\end{itemize}
+
+\subsection{NASM Program Skeleton (macOS)}
+
+\begin{lstlisting}[caption={Minimal NASM skeleton (x86-64 macOS / Mach-O)}]
+section .data
+    msg     db  'Hello', 10     ; string + newline (ASCII 10)
+    msg_len equ $ - msg         ; length computed at assembly time
+
+section .text
+    global _start               ; expose entry point to linker
+
+_start:
+    ; --- write msg to stdout ---
+    mov  rax, 0x2000004         ; macOS sys_write
+    mov  rdi, 1                 ; fd = stdout
+    lea  rsi, [rel msg]         ; RIP-relative pointer (required on macOS)
+    mov  rdx, msg_len           ; byte count
+    syscall
+
+    ; --- exit cleanly ---
+    mov  rax, 0x2000001         ; macOS sys_exit
+    xor  rdi, rdi               ; exit code 0
+    syscall
+\end{lstlisting}
+
+\newpage
+
+% ===================== 4. INSTALLATION =====================
+\section{Installation and Setup}
+
+\subsection{Description of NASM}
+
+NASM (Netwide Assembler) is a portable, modular assembler for x86 and x86-64
+architectures, originally created by Simon Tatham and Julian Hall. It supports
+multiple output formats (ELF, Mach-O, COFF, flat binary), features a powerful
+macro system, and generates tight object code suitable for OS development,
+embedded systems, and security research.
+
+\subsection{System Compatibility}
+
+\begin{table}[H]
+  \centering
+  \caption{Tested environment}
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{|l|l|}
+    \hline
+    \textbf{Component} & \textbf{Details} \\
+    \hline
+    Operating system & macOS (x86-64) \\
+    NASM version     & 2.16.x (via Homebrew) \\
+    Linker           & Apple \code{ld} (Xcode Command Line Tools) \\
+    Shell            & Zsh 5.x \\
+    Editor           & Visual Studio Code with ASM extensions \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Installation Steps}
+
+\begin{lstlisting}[language=bash,caption={Installing NASM on macOS via Homebrew}]
+# 1. Install Homebrew (if not already installed)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# 2. Install NASM
+brew install nasm
+
+# 3. Verify NASM installation
+nasm --version        # NASM version 2.16.xx compiled on ...
+
+# 4. Ensure Xcode Command Line Tools are installed (provides ld)
+xcode-select --install
+
+# 5. Verify linker
+ld -v                 # @(#)PROGRAM:ld PROJECT:ld-...
+
+# 6. Create a working directory
+mkdir ~/asm && cd ~/asm
+\end{lstlisting}
+
+\subsection{Build Workflow}
+
+\begin{lstlisting}[language=bash,caption={Standard assemble-link-run cycle on macOS}]
+# Step 1 -- Assemble: .asm -> .o  (64-bit Mach-O object)
+nasm -f macho64 program.asm -o program.o
+
+# Step 2 -- Link: .o -> executable
+ld -macos_version_min 10.7 \
+   -syslibroot $(xcrun --sdk macosx --show-sdk-path) \
+   -lSystem -e _start \
+   program.o -o program
+
+# Step 3 -- Run
+./program
+\end{lstlisting}
+
+\subsection{VSCode Build Tasks}
+
+The three steps above are automated in VSCode via \code{.vscode/tasks.json},
+allowing \textbf{Ctrl+Shift+B} to trigger the full pipeline. Each stage is a
+separate task so that errors (assembler vs linker) are immediately identifiable:
+
+\begin{lstlisting}[language={}  ,caption={.vscode/tasks.json --- separate assemble, link, and run tasks}]
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Assemble",
+      "type": "shell",
+      "command": "nasm -f macho64 ${file} -o ${fileDirname}/${fileBasenameNoExtension}.o"
+    },
+    {
+      "label": "2. Link",
+      "type": "shell",
+      "command": "ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start ${fileDirname}/${fileBasenameNoExtension}.o -o ${fileDirname}/${fileBasenameNoExtension}",
+      "dependsOn": "1. Assemble"
+    },
+    {
+      "label": "3. Run",
+      "type": "shell",
+      "command": "${fileDirname}/${fileBasenameNoExtension}",
+      "dependsOn": "2. Link",
+      "group": { "kind": "build", "isDefault": true }
+    }
+  ]
+}
+\end{lstlisting}
+
+\subsection{Screenshot: Working Environment}
+
+\img[0.90]{asm11.jpg}{%
+  NASM version confirmation and first Hello World execution in the terminal}
+
+\newpage
+
+% ===================== 5. PROGRAMS =====================
+\section{Simple Programs}
+
+All three programs follow the theme of \textbf{Space Exploration}.
+They were assembled with \code{nasm -f macho64} and linked with Apple
+\code{ld} on macOS x86-64. All memory references use RIP-relative
+\code{[rel label]} addressing as required by the macOS linker, and all
+syscall numbers use the macOS BSD prefix \code{0x2000000}.
+
+% ----------------------------------------------------------
+\subsection{Program 1 --- Mission Launch Message (Screen Output)}
+
+\textbf{Concepts covered:} \code{.data} section, \code{db}/\code{equ},
+\code{sys\_write} (RAX=\code{0x2000004}), RIP-relative addressing, clean exit.
+
+\begin{lstlisting}[caption={hello\_space.asm --- print a mission announcement (macOS)}]
+; Program 1: Hello, Space! -- Basic Screen Output
+; Theme   : Space Exploration
+; Concepts: sys_write syscall, .data section, string length, macOS Mach-O
+
+section .data
+    ; Define string bytes; 10 = ASCII newline (\n)
+    msg     db  'Mission Control: All systems GO for launch!', 10
+    ; Compute length at assembly time:
+    ;   '$' = current position, '$ - msg' = bytes since 'msg'
+    msg_len equ $ - msg
+
+section .text
+    global _start           ; linker needs this symbol as entry point
+
+_start:
+    ; ---- sys_write (macOS BSD syscall 0x2000004) ----
+    mov  rax, 0x2000004     ; macOS syscall: sys_write
+    mov  rdi, 1             ; arg1: fd 1 = stdout
+    lea  rsi, [rel msg]     ; arg2: RIP-relative pointer to string
+    mov  rdx, msg_len       ; arg3: number of bytes to write
+    syscall                 ; kernel performs the write
+
+    ; ---- sys_exit (macOS BSD syscall 0x2000001) ----
+    mov  rax, 0x2000001     ; macOS syscall: sys_exit
+    xor  rdi, rdi           ; exit code 0
+    syscall                 ; program terminates here
+\end{lstlisting}
+
+\noindent\textbf{Line-by-line explanation:}
+\begin{itemize}
+  \item \code{msg db 'Mission Control: ...', 10} --- stores the ASCII bytes of
+        the string followed by a newline character (ASCII 10).
+  \item \code{msg\_len equ \$ - msg} --- a compile-time constant equal to the
+        number of bytes in \code{msg}; avoids hardcoding the length.
+  \item \code{global \_start} --- exports the symbol so Apple \code{ld} can find
+        the entry point (the leading underscore is mandatory on macOS).
+  \item \code{mov rax, 0x2000004} --- selects the macOS \code{sys\_write} kernel
+        function. Unlike Linux (where write = 1), macOS uses the BSD class
+        prefix \code{0x2000000}.
+  \item \code{mov rdi, 1} --- file descriptor 1 is standard output.
+  \item \code{lea rsi, [rel msg]} --- loads the address of \code{msg} using
+        RIP-relative addressing. On macOS, \code{mov rsi, msg} (absolute)
+        is rejected by the linker as an illegal text relocation.
+  \item \code{mov rdx, msg\_len} --- passes the byte count.
+  \item \code{syscall} --- triggers the kernel; the string appears on the terminal.
+  \item \code{xor rdi, rdi} --- fastest way to set RDI to zero (exit code).
+  \item Final \code{syscall} --- calls \code{sys\_exit}; the OS reclaims the process.
+\end{itemize}
+
+\noindent\textbf{Expected output:}
+\begin{verbatim}
+$ ./hello_space
+Mission Control: All systems GO for launch!
+$
+\end{verbatim}
+
+\img[0.85]{george.jpg}{Program 1 --- source and terminal output}
+
+\newpage
+
+% ----------------------------------------------------------
+\subsection{Program 2 --- Astronaut Name Entry (User Input)}
+
+\textbf{Concepts covered:} \code{.bss} section (\code{resb}/\code{resq}),
+\code{sys\_read} (RAX=\code{0x2000003}), storing the syscall return value,
+RIP-relative addressing for both data and BSS references.
+
+\begin{lstlisting}[caption={astronaut\_input.asm --- read user name and echo it (macOS)}]
+; Program 2: Astronaut Name Entry -- User Input
+; Theme   : Space Exploration
+; Concepts: sys_read, .bss, saving the return value of syscall
+
+section .data
+    prompt      db  'Enter your astronaut name: '
+    prompt_len  equ $ - prompt
+
+    resp        db  'Welcome to the crew, '
+    resp_len    equ $ - resp
+
+    newline     db  10
+
+section .bss
+    name_buf    resb 64             ; buffer for the typed name
+    bytes_read  resq 1              ; store byte count returned by sys_read
+
+section .text
+    global _start
+
+_start:
+    ; ---- Print prompt ----
+    mov  rax, 0x2000004             ; macOS sys_write
+    mov  rdi, 1                     ; stdout
+    lea  rsi, [rel prompt]          ; RIP-relative address
+    mov  rdx, prompt_len
+    syscall
+
+    ; ---- Read name from stdin ----
+    mov  rax, 0x2000003             ; macOS sys_read (Linux: 0)
+    mov  rdi, 0                     ; fd 0 = stdin (keyboard)
+    lea  rsi, [rel name_buf]        ; destination buffer (RIP-relative)
+    mov  rdx, 64                    ; maximum bytes to read
+    syscall
+    ; RAX now holds the number of bytes actually read (incl. newline)
+    mov  [rel bytes_read], rax      ; save to memory (RIP-relative store)
+
+    ; ---- Print response prefix ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel resp]
+    mov  rdx, resp_len
+    syscall
+
+    ; ---- Echo the name back ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel name_buf]        ; same buffer where name was stored
+    mov  rdx, [rel bytes_read]      ; write exactly as many bytes as read
+    syscall
+
+    ; ---- Exit ----
+    mov  rax, 0x2000001             ; macOS sys_exit
+    xor  rdi, rdi
+    syscall
+\end{lstlisting}
+
+\noindent\textbf{Line-by-line explanation:}
+\begin{itemize}
+  \item \code{.bss} --- uninitialised data; takes no space in the binary file
+        but is zero-initialised by the OS loader.
+  \item \code{name\_buf resb 64} --- reserves 64 bytes for the input buffer.
+  \item \code{bytes\_read resq 1} --- reserves 8 bytes to store the return
+        value of \code{sys\_read}.
+  \item \code{mov rax, 0x2000003} --- selects macOS \code{sys\_read}
+        (Linux equivalent is \code{0}).
+  \item \code{mov rdi, 0} --- file descriptor 0 = standard input.
+  \item \code{lea rsi, [rel name\_buf]} --- RIP-relative load of the buffer
+        address; required by macOS to avoid illegal text relocations.
+  \item After \code{syscall}, RAX contains the byte count (including the
+        newline the user pressed).
+  \item \code{mov [rel bytes\_read], rax} --- stores the count into memory
+        using RIP-relative addressing.
+  \item The echo \code{sys\_write} uses \code{[rel bytes\_read]} as the length,
+        printing the exact typed input including the newline.
+\end{itemize}
+
+\noindent\textbf{Expected output:}
+\begin{verbatim}
+$ ./astronaut_input
+Enter your astronaut name: Neil Armstrong
+Welcome to the crew, Neil Armstrong
+$
+\end{verbatim}
+
+\img[0.85]{george.jpg}{Program 2 --- name entry and echo}
+
+\newpage
+
+% ----------------------------------------------------------
+\subsection{Program 3 --- Rocket Fuel Calculator (Arithmetic)}
+
+\textbf{Concepts covered:} \code{IMUL}, \code{DIV}, subroutines
+(\code{CALL}/\code{RET}), integer-to-ASCII conversion, \code{LEA} with
+RIP-relative addressing.
+
+\begin{lstlisting}[caption={fuel\_calc.asm --- compute Moon-mission fuel budget (macOS)}]
+; Program 3: Rocket Fuel Calculator -- Arithmetic Operations
+; Theme   : Space Exploration -- Moon mission fuel budget
+; Concepts: IMUL, DIV, CALL/RET, integer-to-ASCII conversion
+
+section .data
+    dist_km     dq  384400      ; Earth-Moon distance in km
+    fuel_per_km dq  2           ; fuel consumption: 2 litres/km
+    reserve_pct dq  10          ; keep 10% as emergency reserve
+
+    lbl_dist    db  'Distance (km)  : '
+    lbl_fuel    db  'Fuel needed (L): '
+    lbl_rsrv    db  'Reserve    (L) : '
+    lbl_total   db  'TOTAL      (L) : '
+    LBL_LEN     equ 18
+
+section .bss
+    num_buf     resb 22         ; scratch buffer for ASCII digits
+    saved_rsrv  resq 1          ; store reserve across calls
+
+section .text
+    global _start
+
+; Subroutine: print_uint64
+;   Input : RBX = unsigned 64-bit integer to print
+;   Effect: writes decimal digits + newline to stdout
+print_uint64:
+    lea  rsi, [rel num_buf]     ; RIP-relative base of buffer
+    add  rsi, 21                ; point to last byte
+    mov  byte [rsi], 10         ; place newline at end
+    dec  rsi
+
+    mov  rax, rbx               ; number to convert
+    mov  rcx, 10                ; decimal divisor
+
+.digit_loop:
+    xor  rdx, rdx               ; clear RDX (DIV reads RDX:RAX)
+    div  rcx                    ; RAX = quotient, RDX = digit (0-9)
+    add  dl, '0'                ; convert to ASCII
+    mov  [rsi], dl
+    dec  rsi
+    test rax, rax
+    jnz  .digit_loop
+
+    inc  rsi                    ; RSI now points at first digit
+
+    lea  rdx, [rel num_buf]
+    add  rdx, 22
+    sub  rdx, rsi               ; length = digits + newline
+
+    mov  rax, 0x2000004         ; macOS sys_write
+    mov  rdi, 1                 ; stdout
+    syscall
+    ret
+
+_start:
+    ; ---- Compute base fuel: dist * fuel_per_km ----
+    mov  rax, [rel dist_km]
+    imul rax, [rel fuel_per_km] ; 384400 * 2 = 768800
+    mov  rbx, rax
+
+    ; ---- Compute 10% reserve: base * 10 / 100 ----
+    mov  rax, rbx
+    imul rax, [rel reserve_pct]
+    mov  rcx, 100
+    xor  rdx, rdx
+    div  rcx
+    mov  [rel saved_rsrv], rax
+
+    ; ---- Print Distance ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel lbl_dist]
+    mov  rdx, LBL_LEN
+    syscall
+    mov  rbx, [rel dist_km]
+    call print_uint64
+
+    ; ---- Print Base Fuel ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel lbl_fuel]
+    mov  rdx, LBL_LEN
+    syscall
+    mov  rax, [rel dist_km]
+    imul rax, [rel fuel_per_km]
+    mov  rbx, rax
+    call print_uint64
+
+    ; ---- Print Reserve ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel lbl_rsrv]
+    mov  rdx, LBL_LEN
+    syscall
+    mov  rbx, [rel saved_rsrv]
+    call print_uint64
+
+    ; ---- Print Total (base + reserve) ----
+    mov  rax, 0x2000004
+    mov  rdi, 1
+    lea  rsi, [rel lbl_total]
+    mov  rdx, LBL_LEN
+    syscall
+    mov  rax, [rel dist_km]
+    imul rax, [rel fuel_per_km]
+    add  rax, [rel saved_rsrv]
+    mov  rbx, rax
+    call print_uint64
+
+    ; ---- Exit ----
+    mov  rax, 0x2000001         ; macOS sys_exit
+    xor  rdi, rdi
+    syscall
+\end{lstlisting}
+
+\noindent\textbf{Line-by-line explanation:}
+\begin{itemize}
+  \item \code{dq} --- \emph{define quadword}: stores a 64-bit integer value.
+  \item \code{imul rax, [rel fuel\_per\_km]} --- signed 64-bit multiply using
+        RIP-relative memory operand; result in RAX.
+  \item \code{xor rdx, rdx} before \code{div} --- DIV divides the 128-bit
+        value RDX:RAX by the operand. Clearing RDX prevents a
+        \emph{divide overflow} fault when the numerator fits in 64 bits.
+  \item \textbf{Integer-to-ASCII:} repeatedly divide by 10; each remainder
+        is a digit (0--9); add \code{'0'} (ASCII 48) to make it printable.
+        Digits are produced LSB-first so we write them right-to-left in the
+        buffer, then print from the first digit position.
+  \item \code{lea rsi, [rel num\_buf]} --- uses RIP-relative addressing to
+        obtain the buffer address; \code{add rsi, 21} then positions the
+        pointer at the buffer's last byte.
+  \item \code{call print\_uint64} --- pushes the return address (RIP) onto
+        the stack and jumps to the subroutine.
+  \item \code{ret} --- pops the saved RIP and returns to the caller.
+\end{itemize}
+
+\noindent\textbf{Expected output:}
+\begin{verbatim}
+$ ./fuel_calc
+Distance (km)  : 384400
+Fuel needed (L): 768800
+Reserve    (L) : 76880
+TOTAL      (L) : 845680
+$
+\end{verbatim}
+
+\img[0.85]{asm3.jpg}{Program 3 --- fuel calculator output}
+
+\newpage
+
+% ===================== 6. DEBUGGING =====================
+\section{Debugging with LLDB}
+
+On macOS, the standard debugger is \textbf{LLDB} (part of the Xcode Command
+Line Tools). GDB is not shipped with macOS and requires code-signing workarounds;
+LLDB is the native, supported alternative.
+
+\begin{lstlisting}[language=bash,caption={Common LLDB commands for Assembly debugging on macOS}]
+# Assemble with debug symbols (DWARF format for Mach-O)
+nasm -f macho64 -g -F dwarf program.asm -o program.o
+ld -macos_version_min 10.7 \
+   -syslibroot $(xcrun --sdk macosx --show-sdk-path) \
+   -lSystem -e _start \
+   program.o -o program
+
+# Start LLDB
+lldb ./program
+
+# Inside LLDB:
+(lldb) breakpoint set --name _start   # set breakpoint at entry
+(lldb) run                            # start; stops at _start
+(lldb) register read                  # show all register values
+(lldb) register read rax              # show single register
+(lldb) stepi                          # execute ONE instruction
+(lldb) memory read --format x msg     # examine memory at 'msg'
+(lldb) continue                       # run to next breakpoint
+(lldb) quit
+\end{lstlisting}
+
+\noindent Key debugging tips:
+\begin{itemize}
+  \item Always assemble with \code{-g -F dwarf} to include debug information.
+  \item Use \code{stepi} (step instruction) to advance one machine instruction
+        at a time --- there are no C-level source lines in Assembly.
+  \item Watch RAX after every \code{syscall} --- a value with the high bit set
+        (negative when interpreted as signed) indicates a kernel error.
+  \item \code{register read --all} shows every register including flags;
+        useful after arithmetic operations to inspect \code{CF}, \code{OF}.
+\end{itemize}
+
+\newpage
+
+% ===================== 7. CONCLUSION =====================
+\section{Conclusion}
+
+This report has documented a structured journey through Assembly language
+programming using NASM on macOS, covering foundational theory, tool setup,
+platform-specific adaptations, and three hands-on programs of increasing
+complexity.
+
+\textbf{Program 1} demonstrated that even the simplest task --- printing text
+--- requires explicit knowledge of syscall conventions and data layout.
+On macOS, this also meant understanding the BSD syscall prefix and the
+requirement for RIP-relative addressing.
+\textbf{Program 2} added bidirectional I/O, showing how to handle
+variable-length input, track syscall return values, and reference BSS buffers
+with \code{[rel label]}.
+\textbf{Program 3} revealed the arithmetic power of x86-64 (\code{IMUL},
+\code{DIV}) and the non-trivial but important technique of converting
+binary integers to human-readable decimal strings via repeated division,
+all while maintaining correct RIP-relative memory access throughout a
+subroutine.
+
+An important insight from this work is how \emph{platform-specific} Assembly
+truly is. The same conceptual program --- read input, perform arithmetic,
+print output --- required careful adaptation of syscall numbers, object
+formats, linker flags, and memory addressing modes when moving from a Linux
+target to macOS. This gap between platforms is invisible in high-level
+languages but fully exposed in Assembly, reinforcing how much abstraction
+compilers and operating systems provide.
+
+NASM on macOS proved to be a reliable toolchain: its Intel syntax remains
+readable, the Xcode linker integrates cleanly, and VSCode task automation
+reduces the build cycle to a single keypress. The deepest insight from this
+exercise is the \emph{transparency} Assembly provides: every byte moved,
+every register modified, every system call made is explicit in the source.
+This transparency, although verbose, is precisely what makes Assembly
+indispensable for debugging performance bottlenecks, understanding security
+vulnerabilities, building OS components, and grasping how the entire software
+stack ultimately rests on concrete, literal machine instructions.
+
+\end{document}

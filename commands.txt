@@ -1,0 +1,39 @@
+# hello_asm.asm — Hello World                                                                                                              
+  nasm -f macho64 hello_asm.asm -o hello_asm.o                                                                                               
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start hello_asm.o -o hello_asm                   
+  ./hello_asm                                                                                                                                
+                                                                                                                                             
+  # sat.asm — Mission Control message                                                                                                        
+  nasm -f macho64 sat.asm -o sat.o                                                                                                         
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start sat.o -o sat                               
+  ./sat                                                                                                                                      
+                                                                                                                                           
+  # astronaut.asm — User input echo                                                                                                          
+  nasm -f macho64 astronaut.asm -o astronaut.o                                                                                             
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start astronaut.o -o astronaut                   
+  ./astronaut                                                                                                                                
+                                                                                                                                           
+  # fuel.asm — Rocket fuel calculator                                                                                                        
+  nasm -f macho64 fuel.asm -o fuel.o                                                                                                       
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start fuel.o -o fuel                             
+  ./fuel
+                                                                                                                                             
+  # task1.asm — A = (A+B)-(C+D)                                                                                                              
+  nasm -f macho64 task1.asm -o task1.o                                                                                                       
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start task1.o -o task1                           
+  ./task1                                                                                                                                    
+                                                                                                                                           
+  # task2.asm — Three arithmetic expression variants                                                                                         
+  nasm -f macho64 task2.asm -o task2.o                                               
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start task2.o -o task2                           
+  ./task2                                                                                                                                    
+                                                                                                                                           
+  # lab5_1.asm — Combined lab5.1 program                                                                                                     
+  nasm -f macho64 lab5_1.asm -o lab5_1.o                                             
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start lab5_1.o -o lab5_1                         
+  ./lab5_1                                                                                                                                   
+                                                                                                                                             
+  # bcd_add.asm — BCD addition (NEW, Task 5)                                                                                                 
+  nasm -f macho64 bcd_add.asm -o bcd_add.o                                                                                                 
+  ld -macos_version_min 10.7 -syslibroot $(xcrun --sdk macosx --show-sdk-path) -lSystem -e _start bcd_add.o -o bcd_add                       
+  ./bcd_add             
